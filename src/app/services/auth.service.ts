@@ -12,6 +12,12 @@ interface LoginResponse {
   user: { id: string; nombre: string; usuario: string; rol: RolUsuario };
 }
 
+const USERS: { usuario: string; password: string; nombre: string; rol: RolUsuario }[] = [
+  { usuario: 'operador', password: 'operador', nombre: 'Operador Demo', rol: 'operador' },
+  { usuario: 'jefe', password: 'jefe', nombre: 'Jefe de Planta', rol: 'jefe' },
+  { usuario: 'admin', password: 'admin', nombre: 'Administrador', rol: 'admin' },
+];
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private userSubject = new BehaviorSubject<Usuario | null>(this.loadUser());
@@ -61,7 +67,21 @@ export class AuthService {
         }
         return false;
       }),
-      catchError(() => of(false))
+      catchError((err) => {
+        // Fallback offline: usuarios demo si el backend no responde
+        const status = err?.status;
+        if (!status || status === 0 || status >= 500) {
+          const found = USERS.find((u) => u.usuario === usuario && u.password === password);
+          if (found) {
+            const user: Usuario = { id: found.usuario, nombre: found.nombre, usuario: found.usuario, rol: found.rol };
+            this.storage.set('user', user);
+            this.storage.set('token', 'offline');
+            this.userSubject.next(user);
+            return of(true);
+          }
+        }
+        return of(false);
+      })
     );
   }
 
@@ -71,9 +91,8 @@ export class AuthService {
   }
 
   validateSession(): Observable<boolean> {
-    if (!this.token) {
-      this.logout();
-      return of(false);
+    if (!this.token || this.token === 'offline') {
+      return of(!!this.userSubject.value);
     }
     return this.http.get<{ user: { id: string; nombre: string; usuario: string; rol: RolUsuario } }>(
       `${environment.apiUrl}/auth/me`,
