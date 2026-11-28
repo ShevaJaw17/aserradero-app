@@ -61,7 +61,9 @@ export class CloudSyncService {
   }
 
   async syncAll(): Promise<{ ok: boolean; message: string }> {
-    if (!this.auth.token) {
+    const token = this.auth.token;
+    if (!token || token === 'offline') {
+      this.toast.error('Sin conexion a la nube. Inicia sesion online.');
       return { ok: false, message: 'Sin sesion en la nube. Inicia sesion online.' };
     }
     try {
@@ -96,8 +98,9 @@ export class CloudSyncService {
       return { ok: true, message: 'Sincronizacion completada' };
     } catch (e: any) {
       console.error('CloudSyncService.syncAll error', e);
-      this.toast.error(e?.message || 'Error al sincronizar');
-      return { ok: false, message: e?.message || 'Error al sincronizar' };
+      const msg = e?.status === 0 ? 'No se pudo conectar al servidor (red/CORS). Verifica que el backend este corriendo.' : (e?.message || 'Error al sincronizar');
+      this.toast.error(msg);
+      return { ok: false, message: e?.status === 0 ? 'Sin conexion al servidor.' : (e?.message || 'Error al sincronizar') };
     }
   }
 
