@@ -8,6 +8,7 @@ import { ProduccionService } from './produccion.service';
 import { PedidoService } from './pedido.service';
 import { FacturaService } from './factura.service';
 import { MantenimientoService } from './mantenimiento.service';
+import { OperadorService } from './operador.service';
 import { ToastService } from './toast.service';
 import { environment } from '../../environments/environment';
 
@@ -22,6 +23,7 @@ export class CloudSyncService {
     private pedidos: PedidoService,
     private facturas: FacturaService,
     private mantenimientos: MantenimientoService,
+    private operadores: OperadorService,
     private toast: ToastService
   ) {}
 
@@ -69,15 +71,17 @@ export class CloudSyncService {
         pedidos: this.pedidos.pendientesSync(),
         facturas: this.facturas.pendientesSync(),
         mantenimientos: this.mantenimientos.pendientesSync(),
+        operadores: this.operadores.pendientesSync(),
       };
       await firstValueFrom(this.http.post(this.url('/sync'), payload, { headers: this.headers() }));
 
-      const [troncos, produccion, pedidos, facturas, mantenimientos] = await Promise.all([
+      const [troncos, produccion, pedidos, facturas, mantenimientos, operadores] = await Promise.all([
         firstValueFrom(this.http.get<any[]>(this.url('/troncos'), { headers: this.headers() })),
         firstValueFrom(this.http.get<any[]>(this.url('/produccion'), { headers: this.headers() })),
         firstValueFrom(this.http.get<any[]>(this.url('/pedidos'), { headers: this.headers() })),
         firstValueFrom(this.http.get<any[]>(this.url('/facturas'), { headers: this.headers() })),
         firstValueFrom(this.http.get<any[]>(this.url('/mantenimientos'), { headers: this.headers() })),
+        firstValueFrom(this.http.get<any[]>(this.url('/operadores'), { headers: this.headers() })),
       ]);
 
       this.troncos.replaceAll(this.merge(this.troncos.getAllRaw(), troncos));
@@ -85,6 +89,7 @@ export class CloudSyncService {
       this.pedidos.replaceAll(this.merge(this.pedidos.getAllRaw(), pedidos));
       this.facturas.replaceAll(this.merge(this.facturas.getAllRaw(), facturas));
       this.mantenimientos.replaceAll(this.merge(this.mantenimientos.getAllRaw(), mantenimientos));
+      this.operadores.replaceAll(this.merge(this.operadores.getAllRaw(), operadores));
 
       this.storage.set('last_sync', new Date().toISOString());
       this.toast.success('Sincronización completada');
